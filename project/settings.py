@@ -87,7 +87,7 @@ TEMPLATES = [
         },
     },
 ]
-
+LOGIN_URL = 'accounts:login'
 WSGI_APPLICATION = 'project.wsgi.application'
 
 

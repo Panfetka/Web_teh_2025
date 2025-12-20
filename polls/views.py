@@ -1,5 +1,4 @@
 from .models import Question, Answer, Tag
-from polls.forms import AnswerForm
 from django.shortcuts import render, get_object_or_404, redirect
 from django.core.paginator import Paginator, PageNotAnInteger, EmptyPage
 from django.db.models import Count, Prefetch
@@ -7,11 +6,13 @@ from django.contrib.auth import get_user_model
 from django.urls import reverse
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from polls.forms import QuestionForm, AnswerForm
+from django.urls import reverse_lazy
+from django.db import transaction
 
 def paginate(objects_list, request, per_page=10):
     paginator = Paginator(objects_list, per_page)
     page = request.GET.get('page', 1)
-
     try:
         objects_page = paginator.page(page)
     except PageNotAnInteger:
@@ -20,6 +21,47 @@ def paginate(objects_list, request, per_page=10):
         objects_page = paginator.page(paginator.num_pages)
 
     return objects_page
+
+
+@login_required(login_url=reverse_lazy('accounts:login'))
+@transaction.atomic
+def ask_view(request):
+    if request.method == "POST":
+        form = QuestionForm(request.POST)
+
+        if form.is_valid():
+            try:
+                question = form.save(commit=True, author=request.user)
+                messages.success(request, 'Вопрос успешно добавлен!')
+                return redirect('question_detail', question_id=question.id)
+
+            except Exception as e:
+                import logging
+                logger = logging.getLogger(__name__)
+                logger.error(f"Error saving question: {e}")
+
+                messages.error(
+                    request,
+                    'Произошла ошибка при сохранении вопроса. Попробуйте еще раз.')
+        else:
+            messages.error(
+                request,
+                'Пожалуйста, исправьте ошибки в форме.')
+
+        sidebar_data = get_sidebar_data()
+        context = {
+            'form': form,
+            **sidebar_data}
+        return render(request, "public/ask.html", context)
+    else:
+        form = QuestionForm()
+
+    sidebar_data = get_sidebar_data()
+    context = {
+        'form': form,
+        **sidebar_data
+    }
+    return render(request, "public/ask.html", context)
 
 def get_sidebar_data():
     popular_tags = Tag.objects.annotate(
@@ -101,7 +143,18 @@ def question_view(request, question_id):
     answers = question.answers.all()
     answers_page = paginate(answers, request, 10)
     sidebar_data = get_sidebar_data()
-    answer_form = AnswerForm()
+
+    answer_form = None
+    if 'answer_form_data' in request.session:
+        answer_form = AnswerForm(request.session['answer_form_data'])
+        if 'answer_form_errors' in request.session:
+            answer_form._errors = request.session['answer_form_errors']
+
+        del request.session['answer_form_data']
+        if 'answer_form_errors' in request.session:
+            del request.session['answer_form_errors']
+    else:
+        answer_form = AnswerForm()
 
     return render(request, "public/question.html", {
         "question": question,
@@ -113,21 +166,40 @@ def question_view(request, question_id):
 
 
 @login_required
+@transaction.atomic
 def add_answer_view(request, question_id):
-    question = get_object_or_404(Question, id=question_id)
+    question = get_object_or_404(
+        Question.objects.select_related('author__profile'),
+        id=question_id
+    )
 
     if request.method == 'POST':
         form = AnswerForm(request.POST)
-        if form.is_valid():
-            answer = form.save(author=request.user, question=question)
-            answer.author = request.user
-            answer.question = question
-            answer.save()
 
-            redirect_url = f"{reverse('question_detail', args=[question.id])}#answer-{answer.id}"
-            return redirect(redirect_url)
+        if form.is_valid():
+            try:
+                answer = form.save(author=request.user, question=question, commit=True)
+
+                redirect_url = f"{reverse('question_detail', args=[question.id])}#answer-{answer.id}"
+                messages.success(request, 'Ответ успешно добавлен!')
+                return redirect(redirect_url)
+
+            except Exception as e:
+                import logging
+                logger = logging.getLogger(__name__)
+                logger.error(f"Error saving answer: {e}")
+
+                messages.error(
+                    request,
+                    'Произошла ошибка при сохранении ответа. Попробуйте еще раз.'
+                )
         else:
-            for field, errors in form.errors.items():
-                for error in errors:
-                    messages.error(request, f'{field}: {error}')
+            request.session['answer_form_data'] = request.POST.dict()
+            request.session['answer_form_errors'] = form.errors.get_json_data()
+            messages.error(
+                request,
+                'Пожалуйста, исправьте ошибки в форме ответа.'
+            )
+
     return redirect(reverse('question_detail', args=[question.id]))
+
