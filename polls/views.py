@@ -1,6 +1,7 @@
-from .models import Question, Answer, Tag
+from .models import Question, Answer, Tag, Like
 from django.shortcuts import render, get_object_or_404, redirect
 from django.core.paginator import Paginator, PageNotAnInteger, EmptyPage
+from django.http import JsonResponse
 from django.db.models import Count, Prefetch
 from django.contrib.auth import get_user_model
 from django.urls import reverse
@@ -9,6 +10,9 @@ from django.contrib.auth.decorators import login_required
 from polls.forms import QuestionForm, AnswerForm
 from django.urls import reverse_lazy
 from django.db import transaction
+from django.views.decorators.http import require_POST
+from django.views.decorators.csrf import csrf_exempt
+import json
 
 def paginate(objects_list, request, per_page=10):
     paginator = Paginator(objects_list, per_page)
@@ -90,17 +94,6 @@ def index_view(request):
      }
      return render(request, "public/index.html", context)
 
-# def new_questions(self):
-#     return self.get_queryset().select_related('author', 'author_profile').prefetch_related('tags').order_by('-likes_count', '-created_at')
-
-# def hot_questions(self):
-#     return self.get_queryset().select_related('author', 'author__profile') \
-#             .prefetch_related('tags').order_by('-likes_count', '-created_at')
-
-# def by_tag(self, tag_name):
-#     return self.get_queryset().select_related('author', 'author__profile') \
-#             .prefetch_related('tags').filter(tags__name=tag_name) \
-#             .order_by('-created_at')
 
 def hot_questions_view(request):
     questions = Question.objects.hot_questions()
@@ -203,3 +196,127 @@ def add_answer_view(request, question_id):
 
     return redirect(reverse('question_detail', args=[question.id]))
 
+
+@login_required
+@require_POST
+def like_question(request, question_id):
+    try:
+        data = json.loads(request.body)
+        value = int(data.get('value'))
+
+        if value not in [1, -1]:
+            return JsonResponse({'error': 'Invalid value'}, status=400)
+
+        question = Question.objects.get(id=question_id)
+        existing_vote = Like.objects.filter(
+            user=request.user,
+            question=question
+        ).first()
+
+        with transaction.atomic():
+            if existing_vote:
+                if existing_vote.value == value:
+                    existing_vote.delete()
+                    if value == 1:
+                        question.likes_count -= 1
+                    else:
+                        pass
+                else:
+                    existing_vote.value = value
+                    existing_vote.save()
+            else:
+                Like.objects.create(
+                    user=request.user,
+                    question=question,
+                    value=value
+                )
+                if value == 1:
+                    question.likes_count += 1
+
+            question.save()
+
+            return JsonResponse({
+                'success': True,
+                'rating': question.get_rating(),
+                'likes_count': question.get_likes_count(),
+                'user_vote': value if not existing_vote or existing_vote.value != value else None
+            })
+
+    except Question.DoesNotExist:
+        return JsonResponse({'error': 'Question not found'}, status=404)
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=500)
+
+
+@login_required
+@require_POST
+def like_answer(request, answer_id):
+    try:
+        data = json.loads(request.body)
+        value = int(data.get('value'))
+
+        if value not in [1, -1]:
+            return JsonResponse({'error': 'Invalid value'}, status=400)
+
+        answer = Answer.objects.get(id=answer_id)
+        existing_vote = Like.objects.filter(
+            user=request.user,
+            answer=answer
+        ).first()
+
+        with transaction.atomic():
+            if existing_vote:
+                if existing_vote.value == value:
+                    existing_vote.delete()
+                else:
+                    existing_vote.value = value
+                    existing_vote.save()
+            else:
+                Like.objects.create(
+                    user=request.user,
+                    answer=answer,
+                    value=value
+                )
+
+            return JsonResponse({
+                'success': True,
+                'rating': answer.get_rating(),
+                'user_vote': value if not existing_vote or existing_vote.value != value else None
+            })
+
+    except Answer.DoesNotExist:
+        return JsonResponse({'error': 'Answer not found'}, status=404)
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=500)
+
+
+@login_required
+@require_POST
+def mark_correct_answer(request, question_id):
+    try:
+        data = json.loads(request.body)
+        answer_id = data.get('answer_id')
+
+        question = Question.objects.get(id=question_id)
+        answer = Answer.objects.get(id=answer_id, question=question)
+
+        if request.user != question.author:
+            return JsonResponse({'error': 'Only question author can mark correct answer'}, status=403)
+
+        with transaction.atomic():
+            Answer.objects.filter(question=question, is_correct=True).update(is_correct=False)
+            answer.is_correct = True
+            answer.save()
+
+            return JsonResponse({
+                'success': True,
+                'answer_id': answer.id,
+                'is_correct': True
+            })
+
+    except Question.DoesNotExist:
+        return JsonResponse({'error': 'Question not found'}, status=404)
+    except Answer.DoesNotExist:
+        return JsonResponse({'error': 'Answer not found'}, status=404)
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=500)

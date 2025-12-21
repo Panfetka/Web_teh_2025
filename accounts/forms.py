@@ -4,6 +4,7 @@ from django.contrib.auth.models import User
 from polls.models import Profile, Question, Answer, Tag
 from django.contrib.auth.models import User
 from django.db import transaction
+from django.core.exceptions import ValidationError
 
 
 class LoginForm(AuthenticationForm):
@@ -160,20 +161,11 @@ class ProfileEditForm(forms.ModelForm):
                     f"Текущий размер: {avatar.size / 1024 / 1024:.1f}MB"
                 )
 
-            allowed_types = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
-            if avatar.content_type not in allowed_types:
-                raise forms.ValidationError(
-                    "Поддерживаются только изображения: JPEG, PNG, GIF, WebP"
-                )
-
             allowed_extensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp']
             import os
             ext = os.path.splitext(avatar.name)[1].lower()
             if ext not in allowed_extensions:
-                raise forms.ValidationError(
-                    "Недопустимое расширение файла. "
-                    "Используйте: .jpg, .jpeg, .png, .gif, .webp"
-                )
+                raise ValidationError(f"Недопустимое расширение файла. Разрешены: {', '.join(allowed_extensions)}")
         return avatar
 
     @transaction.atomic
