@@ -1,0 +1,446 @@
+{% extends "public/base.html" %}
+{% load static %}
+
+{% block title %}Question {{ question.id }} - {{ block.super }}{% endblock %}
+
+{% block extra_css %}
+    <link rel="stylesheet" href="{% static 'home.css' %}">
+    <link rel="stylesheet" href="{% static 'question.css' %}">
+    <style>
+        .vote-widget {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+            margin-right: 20px;
+        }
+
+        .vote-btn {
+            background: none;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 8px 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            transition: all 0.2s;
+            font-size: 14px;
+        }
+
+        .vote-btn:hover:not(:disabled) {
+            background-color: #f5f5f5;
+        }
+
+        .vote-btn.active {
+            background-color: #4a90e2;
+            color: white;
+            border-color: #4a90e2;
+        }
+
+        .vote-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .vote-btn.like.active {
+            background-color: #e74c3c;
+            border-color: #e74c3c;
+        }
+
+        .vote-btn.dislike.active {
+            background-color: #3498db;
+            border-color: #3498db;
+        }
+
+        .vote-count {
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .vote-rating {
+            font-size: 16px;
+            color: #666;
+        }
+
+        /* Стили для отметки правильного ответа */
+        .correct-answer-badge {
+            display: inline-block;
+            background-color: #d4edda;
+            color: #155724;
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 14px;
+            margin-bottom: 10px;
+            border: 1px solid #c3e6cb;
+        }
+
+        .mark-correct-btn {
+            background-color: #f8f9fa;
+            border: 1px solid #28a745;
+            color: #28a745;
+            border-radius: 4px;
+            padding: 5px 10px;
+            font-size: 13px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            transition: all 0.2s;
+        }
+
+        .mark-correct-btn:hover {
+            background-color: #28a745;
+            color: white;
+        }
+
+        .answer-actions {
+            margin-top: 10px;
+        }
+
+        /* Уведомления */
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 20px;
+            border-radius: 4px;
+            color: white;
+            z-index: 1000;
+            max-width: 300px;
+            display: none;
+        }
+
+        .notification.success {
+            background-color: #28a745;
+        }
+
+        .notification.error {
+            background-color: #dc3545;
+        }
+
+        .notification.info {
+            background-color: #17a2b8;
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+    <div id="notification" class="notification" style="display: none;"></div>
+
+    <section class="root__header">
+        <div class="question-item">
+            <div class="question__likes-and-avatar">
+                {% if question.author.profile.avatar %}
+                    <img src="{{ question.author.profile.avatar.url }}" alt="Profile" class="big-profile-avatar">
+                {% else %}
+                    <img src="{% static 'images/avatar1.jpg' %}" alt="Profile" class="big-profile-avatar">
+                {% endif %}
+
+                <!-- Блок голосования за вопрос -->
+                <div class="vote-widget" data-question-id="{{ question.id }}">
+                    <button class="vote-btn like {% if user_vote_question == 1 %}active{% endif %}"
+                            data-value="1"
+                            {% if not user.is_authenticated or user == question.author %}disabled{% endif %}>
+                        <span class="like-icon">👍</span>
+                        <span class="vote-count">{{ question.likes_count }}</span>
+                    </button>
+
+                    <div class="vote-rating">
+                        <span id="question-rating-{{ question.id }}">{{ question_rating }}</span>
+                    </div>
+
+                    <button class="vote-btn dislike {% if user_vote_question == -1 %}active{% endif %}"
+                            data-value="-1"
+                            {% if not user.is_authenticated or user == question.author %}disabled{% endif %}>
+                        <span class="dislike-icon">👎</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="question__content">
+                <h1 class="question-title">{{ question.title }}</h1>
+                <div class="all__description">{{ question.description }}</div>
+
+                <div class="question__footer">
+                    <span class="tags">
+                        Tags:
+                        {% for tag in question.tags.all %}
+                        <a href="{% url 'tag_questions' tag %}" class="tag">{{ tag.name }}</a>
+                        {% endfor %}
+                    </span>
+                    <span class="author">by {{ question.author.username }}</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="answers-section">
+        <h2>{{ answers.count }} Answers</h2>
+
+        {% for answer in answers %}
+        <div id="answer-{{ answer.id }}" class="answer-item" data-answer-id="{{ answer.id }}">
+            <div class="question__likes-and-avatar">
+                {% if answer.author.profile.avatar %}
+                    <img src="{{ answer.author.profile.avatar.url }}" alt="avatar" class="avatar">
+                {% else %}
+                    <img src="{% static 'images/avatar1.jpg' %}" alt="avatar" class="avatar">
+                {% endif %}
+
+                <!-- Блок голосования за ответ -->
+                <div class="vote-widget" data-answer-id="{{ answer.id }}">
+                    <button class="vote-btn like {% if answer.user_vote == 1 %}active{% endif %}"
+                            data-value="1"
+                            {% if not user.is_authenticated or user == answer.author %}disabled{% endif %}>
+                        <span class="like-icon">👍</span>
+                        <span class="vote-count">{{ answer.likes_count }}</span>
+                    </button>
+
+                    <div class="vote-rating">
+                        <span id="answer-rating-{{ answer.id }}">{{ answer.get_rating }}</span>
+                    </div>
+
+                    <button class="vote-btn dislike {% if answer.user_vote == -1 %}active{% endif %}"
+                            data-value="-1"
+                            {% if not user.is_authenticated or user == answer.author %}disabled{% endif %}>
+                        <span class="dislike-icon">👎</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="question__content">
+                {% if answer.is_correct %}
+                <div class="correct-answer-badge">✓ Правильный ответ</div>
+                {% endif %}
+
+                <div class="answer-text">{{ answer.text }}</div>
+
+                <div class="question__footer">
+                    <span>answered by <a href="#">{{ answer.author.username }}</a></span>
+
+                    <!-- Кнопка отметки правильного ответа -->
+                    <div class="answer-actions">
+                        {% if user == question.author and not answer.is_correct %}
+                        <button class="mark-correct-btn"
+                                data-answer-id="{{ answer.id }}"
+                                data-question-id="{{ question.id }}">
+                            <span>✓</span> Отметить как правильный
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="no-answers">
+            <p>No answers yet. Be the first to answer!</p>
+        </div>
+        {% endfor %}
+    </section>
+
+    {% include "public/pagination.html" %}
+
+    <section class="question-form">
+        <h3>Your Answer</h3>
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert-message {{ message.tags }}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+        <form action="{% url 'add_answer' question.id %}" method="post">
+            {% csrf_token %}
+            <label>
+                <textarea name="text" rows="6" placeholder="Enter your answer here..."></textarea>
+            </label>
+            <input type="submit" value="Post Your Answer">
+        </form>
+    </section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script>
+$(document).ready(function() {
+    // CSRF token для AJAX
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+
+    const csrftoken = getCookie('csrftoken');
+
+    // Настройка AJAX
+    $.ajaxSetup({
+        beforeSend: function(xhr, settings) {
+            if (!/^(GET|HEAD|OPTIONS|TRACE)$/i.test(settings.type) && !this.crossDomain) {
+                xhr.setRequestHeader("X-CSRFToken", csrftoken);
+            }
+        }
+    });
+
+    // Функция показа уведомлений
+    function showNotification(message, type) {
+        const notification = $('#notification');
+        notification.text(message)
+                   .removeClass('success error info')
+                   .addClass(type)
+                   .fadeIn(300);
+
+        setTimeout(function() {
+            notification.fadeOut(300);
+        }, 3000);
+    }
+
+    // Лайк/дизлайк вопроса
+    $('.vote-widget[data-question-id] .vote-btn').click(function() {
+        const button = $(this);
+        const widget = button.closest('.vote-widget');
+        const questionId = widget.data('question-id');
+        const value = button.data('value');
+
+        if (button.prop('disabled')) {
+            if (!$(this).closest('.question-item').find('.author').text().includes('{{ user.username }}')) {
+                showNotification('Войдите в систему чтобы голосовать', 'error');
+            }
+            return;
+        }
+
+        $.ajax({
+            url: '/question/' + questionId + '/like/',
+            method: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({value: value}),
+            success: function(response) {
+                if (response.success) {
+                    // Обновляем UI
+                    widget.find('.vote-btn').removeClass('active');
+                    if (response.user_vote === 1) {
+                        widget.find('.vote-btn[data-value="1"]').addClass('active');
+                    } else if (response.user_vote === -1) {
+                        widget.find('.vote-btn[data-value="-1"]').addClass('active');
+                    }
+
+                    widget.find('.vote-count').text(response.likes_count);
+                    $('#question-rating-' + questionId).text(response.rating);
+
+                    showNotification('Голос учтен', 'success');
+                }
+            },
+            error: function(xhr) {
+                try {
+                    const error = JSON.parse(xhr.responseText).error;
+                    showNotification(error, 'error');
+                } catch (e) {
+                    showNotification('Произошла ошибка', 'error');
+                }
+            }
+        });
+    });
+
+    // Лайк/дизлайк ответа
+    $('.vote-widget[data-answer-id] .vote-btn').click(function() {
+        const button = $(this);
+        const widget = button.closest('.vote-widget');
+        const answerId = widget.data('answer-id');
+        const value = button.data('value');
+
+        if (button.prop('disabled')) {
+            if (!$(this).closest('.answer-item').find('.author').text().includes('{{ user.username }}')) {
+                showNotification('Войдите в систему чтобы голосовать', 'error');
+            }
+            return;
+        }
+
+        $.ajax({
+            url: '/answer/' + answerId + '/like/',
+            method: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({value: value}),
+            success: function(response) {
+                if (response.success) {
+                    // Обновляем UI
+                    widget.find('.vote-btn').removeClass('active');
+                    if (response.user_vote === 1) {
+                        widget.find('.vote-btn[data-value="1"]').addClass('active');
+                    } else if (response.user_vote === -1) {
+                        widget.find('.vote-btn[data-value="-1"]').addClass('active');
+                    }
+
+                    widget.find('.vote-count').text(response.likes_count);
+                    $('#answer-rating-' + answerId).text(response.rating);
+
+                    showNotification('Голос учтен', 'success');
+                }
+            },
+            error: function(xhr) {
+                try {
+                    const error = JSON.parse(xhr.responseText).error;
+                    showNotification(error, 'error');
+                } catch (e) {
+                    showNotification('Произошла ошибка', 'error');
+                }
+            }
+        });
+    });
+
+    // Отметка правильного ответа
+    $('.mark-correct-btn').click(function() {
+        const button = $(this);
+        const answerId = button.data('answer-id');
+        const questionId = button.data('question-id');
+
+        if (!confirm('Отметить этот ответ как правильный? Это действие нельзя отменить.')) {
+            return;
+        }
+
+        $.ajax({
+            url: '/question/' + questionId + '/mark-correct/',
+            method: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({answer_id: answerId}),
+            success: function(response) {
+                if (response.success) {
+                    // Скрываем все кнопки отметки
+                    $('.mark-correct-btn').hide();
+
+                    // Показываем бейдж у правильного ответа
+                    const answerItem = $('.answer-item[data-answer-id="' + answerId + '"]');
+                    answerItem.find('.question__content').prepend(
+                        '<div class="correct-answer-badge">✓ Правильный ответ</div>'
+                    );
+
+                    // Обновляем все бейджи
+                    $('.correct-answer-badge').remove();
+                    answerItem.find('.question__content').prepend(
+                        '<div class="correct-answer-badge">✓ Правильный ответ</div>'
+                    );
+
+                    showNotification('Ответ отмечен как правильный', 'success');
+                }
+            },
+            error: function(xhr) {
+                try {
+                    const error = JSON.parse(xhr.responseText).error;
+                    showNotification(error, 'error');
+                } catch (e) {
+                    showNotification('Произошла ошибка', 'error');
+                }
+            }
+        });
+    });
+});
+</script>
+{% endblock %}
