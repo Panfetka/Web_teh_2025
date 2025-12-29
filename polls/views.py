@@ -13,6 +13,11 @@ from django.db import transaction
 from django.views.decorators.http import require_POST
 from django.views.decorators.csrf import csrf_exempt
 import json
+from realtime.utils import publish_to_channel, generate_centrifuge_token
+from django.core.cache import cache
+from django.http import JsonResponse
+from django.db.models import Q
+
 
 def paginate(objects_list, request, per_page=10):
     paginator = Paginator(objects_list, per_page)
@@ -68,15 +73,21 @@ def ask_view(request):
     return render(request, "public/ask.html", context)
 
 def get_sidebar_data():
-    popular_tags = Tag.objects.annotate(
-        question_count=Count('questions')
-    ).order_by('-question_count')[:10]
+    # popular_tags = Tag.objects.annotate(
+    #     question_count=Count('questions')
+    # ).order_by('-question_count')[:10]
+    popular_tags = cache.get('popular_tags')
+    if not popular_tags:
+        popular_tags = []
 
     User = get_user_model()
-    best_members = User.objects.annotate(
-        question_count=Count('questions'),
-        answer_count=Count('answers')
-    ).order_by('-question_count', '-answer_count')[:5]
+    # best_members = User.objects.annotate(
+    #     question_count=Count('questions'),
+    #     answer_count=Count('answers')
+    # ).order_by('-question_count', '-answer_count')[:5]
+    best_members = cache.get('best_users')
+    if not best_members:
+        best_members = []
 
     return {
         'popular_tags': popular_tags,
@@ -162,7 +173,7 @@ def question_view(request, question_id):
 @transaction.atomic
 def add_answer_view(request, question_id):
     question = get_object_or_404(
-        Question.objects.select_related('author__profile'),
+        Question.objects.selec1t_related('author__profile'),
         id=question_id
     )
 
@@ -172,6 +183,24 @@ def add_answer_view(request, question_id):
         if form.is_valid():
             try:
                 answer = form.save(author=request.user, question=question, commit=True)
+                answer_data = {
+                    'id': answer.id,
+                    'text': answer.text,
+                    'author': {
+                        'id': answer.author.id,
+                        'username': answer.author.username,
+                        'avatar_url': answer.author.profile.avatar.url if hasattr(answer.author, 'profile') else ''
+                    },
+                    'created_at': answer.created_at.strftime("%H:%M"),
+                    'likes_count': answer.likes_count,
+                    'is_correct': answer.is_correct
+                }
+
+                channel = f"question_{question_id}"
+                publish_to_channel(channel, {
+                    'type': 'new_answer',
+                    'answer': answer_data
+                })
 
                 redirect_url = f"{reverse('question_detail', args=[question.id])}#answer-{answer.id}"
                 messages.success(request, 'Ответ успешно добавлен!')
@@ -320,3 +349,24 @@ def mark_correct_answer(request, question_id):
         return JsonResponse({'error': 'Answer not found'}, status=404)
     except Exception as e:
         return JsonResponse({'error': str(e)}, status=500)
+
+
+def search_suggestions(request):
+    query = request.GET.get('q', '').strip()
+
+    if len(query) < 2:
+        return JsonResponse({'results': []})
+    questions = Question.objects.filter(
+        Q(title__icontains=query) | Q(text__icontains=query)
+    ).select_related('author')[:10]
+
+    results = [
+        {
+            'id': q.id,
+            'title': q.title,
+            'content': q.text[:100] + '...' if len(q.text) > 100 else q.text,
+            'url': reverse('question_detail', args=[q.id])
+        }
+        for q in questions
+    ]
+    return JsonResponse({'results': results})

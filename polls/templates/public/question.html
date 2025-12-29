@@ -1,5 +1,6 @@
 {% extends "public/base.html" %}
 {% load static %}
+{% load sidebar_tags %}  {# Добавьте эту строку #}
 
 {% block title %}Question {{ question.id }} - {{ block.super }}{% endblock %}
 
@@ -64,7 +65,6 @@
             color: #666;
         }
 
-        /* Стили для отметки правильного ответа */
         .correct-answer-badge {
             display: inline-block;
             background-color: #d4edda;
@@ -99,7 +99,6 @@
             margin-top: 10px;
         }
 
-        /* Уведомления */
         .notification {
             position: fixed;
             top: 20px;
@@ -123,6 +122,49 @@
         .notification.info {
             background-color: #17a2b8;
         }
+
+        .new-answer {
+            animation: highlight 2s ease-in-out;
+        }
+
+        @keyframes highlight {
+            0% { background-color: rgba(40, 167, 69, 0.3); }
+            100% { background-color: transparent; }
+        }
+
+        #answer-form-container {
+            margin-top: 30px;
+            border-top: 1px solid #ddd;
+            padding-top: 20px;
+        }
+
+        #ajax-answer-form textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            margin-bottom: 10px;
+            font-family: inherit;
+        }
+
+        #ajax-answer-form button {
+            background-color: #4a90e2;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        #ajax-answer-form button:hover {
+            background-color: #3a80d2;
+        }
+
+        .loading {
+            opacity: 0.7;
+            pointer-events: none;
+        }
     </style>
 {% endblock %}
 
@@ -138,7 +180,6 @@
                     <img src="{% static 'images/avatar1.jpg' %}" alt="Profile" class="big-profile-avatar">
                 {% endif %}
 
-                <!-- Блок голосования за вопрос -->
                 <div class="vote-widget" data-question-id="{{ question.id }}">
                     <button class="vote-btn like {% if user_vote_question == 1 %}active{% endif %}"
                             data-value="1"
@@ -177,71 +218,72 @@
     </section>
 
     <section class="answers-section">
-        <h2>{{ answers.count }} Answers</h2>
+        <h2 id="answers-count">{{ answers.count }} Answers</h2>
 
-        {% for answer in answers %}
-        <div id="answer-{{ answer.id }}" class="answer-item" data-answer-id="{{ answer.id }}">
-            <div class="question__likes-and-avatar">
-                {% if answer.author.profile.avatar %}
-                    <img src="{{ answer.author.profile.avatar.url }}" alt="avatar" class="avatar">
-                {% else %}
-                    <img src="{% static 'images/avatar1.jpg' %}" alt="avatar" class="avatar">
-                {% endif %}
+        <div class="answers-list">
+            {% for answer in answers %}
+            <div id="answer-{{ answer.id }}" class="answer-item" data-answer-id="{{ answer.id }}">
+                <div class="question__likes-and-avatar">
+                    {% if answer.author.profile.avatar %}
+                        <img src="{{ answer.author.profile.avatar.url }}" alt="avatar" class="avatar">
+                    {% else %}
+                        <img src="{% static 'images/avatar1.jpg' %}" alt="avatar" class="avatar">
+                    {% endif %}
 
-                <!-- Блок голосования за ответ -->
-                <div class="vote-widget" data-answer-id="{{ answer.id }}">
-                    <button class="vote-btn like {% if answer.user_vote == 1 %}active{% endif %}"
-                            data-value="1"
-                            {% if not user.is_authenticated or user == answer.author %}disabled{% endif %}>
-                        <span class="like-icon">👍</span>
-                        <span class="vote-count">{{ answer.likes_count }}</span>
-                    </button>
-
-                    <div class="vote-rating">
-                        <span id="answer-rating-{{ answer.id }}">{{ answer.get_rating }}</span>
-                    </div>
-
-                    <button class="vote-btn dislike {% if answer.user_vote == -1 %}active{% endif %}"
-                            data-value="-1"
-                            {% if not user.is_authenticated or user == answer.author %}disabled{% endif %}>
-                        <span class="dislike-icon">👎</span>
-                    </button>
-                </div>
-            </div>
-
-            <div class="question__content">
-                {% if answer.is_correct %}
-                <div class="correct-answer-badge">✓ Правильный ответ</div>
-                {% endif %}
-
-                <div class="answer-text">{{ answer.text }}</div>
-
-                <div class="question__footer">
-                    <span>answered by <a href="#">{{ answer.author.username }}</a></span>
-
-                    <!-- Кнопка отметки правильного ответа -->
-                    <div class="answer-actions">
-                        {% if user == question.author and not answer.is_correct %}
-                        <button class="mark-correct-btn"
-                                data-answer-id="{{ answer.id }}"
-                                data-question-id="{{ question.id }}">
-                            <span>✓</span> Отметить как правильный
+                    <div class="vote-widget" data-answer-id="{{ answer.id }}">
+                        <button class="vote-btn like {% if answer.user_vote == 1 %}active{% endif %}"
+                                data-value="1"
+                                {% if not user.is_authenticated or user == answer.author %}disabled{% endif %}>
+                            <span class="like-icon">👍</span>
+                            <span class="vote-count">{{ answer.likes_count }}</span>
                         </button>
-                        {% endif %}
+
+                        <div class="vote-rating">
+                            <span id="answer-rating-{{ answer.id }}">{{ answer.get_rating }}</span>
+                        </div>
+
+                        <button class="vote-btn dislike {% if answer.user_vote == -1 %}active{% endif %}"
+                                data-value="-1"
+                                {% if not user.is_authenticated or user == answer.author %}disabled{% endif %}>
+                            <span class="dislike-icon">👎</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="question__content">
+                    {% if answer.is_correct %}
+                    <div class="correct-answer-badge">✓ Правильный ответ</div>
+                    {% endif %}
+
+                    <div class="answer-text">{{ answer.text }}</div>
+
+                    <div class="question__footer">
+                        <span>answered by <a href="#">{{ answer.author.username }}</a></span>
+
+                        <div class="answer-actions">
+                            {% if user == question.author and not answer.is_correct %}
+                            <button class="mark-correct-btn"
+                                    data-answer-id="{{ answer.id }}"
+                                    data-question-id="{{ question.id }}">
+                                <span>✓</span> Отметить как правильный
+                            </button>
+                            {% endif %}
+                        </div>
                     </div>
                 </div>
             </div>
+            {% empty %}
+            <div id="no-answers" class="no-answers">
+                <p>No answers yet. Be the first to answer!</p>
+            </div>
+            {% endfor %}
         </div>
-        {% empty %}
-        <div class="no-answers">
-            <p>No answers yet. Be the first to answer!</p>
-        </div>
-        {% endfor %}
     </section>
 
     {% include "public/pagination.html" %}
 
-    <section class="question-form">
+    {% if user.is_authenticated %}
+    <section id="answer-form-container" class="question-form">
         <h3>Your Answer</h3>
         {% if messages %}
             {% for message in messages %}
@@ -250,21 +292,21 @@
                 </div>
             {% endfor %}
         {% endif %}
-        <form action="{% url 'add_answer' question.id %}" method="post">
+        <form id="ajax-answer-form" action="{% url 'add_answer' question.id %}" method="post">
             {% csrf_token %}
             <label>
-                <textarea name="text" rows="6" placeholder="Enter your answer here..."></textarea>
+                <textarea name="text" rows="6" placeholder="Enter your answer here..." required></textarea>
             </label>
             <input type="submit" value="Post Your Answer">
         </form>
     </section>
+    {% endif %}
 {% endblock %}
 
 {% block extra_js %}
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script>
 $(document).ready(function() {
-    // CSRF token для AJAX
     function getCookie(name) {
         let cookieValue = null;
         if (document.cookie && document.cookie !== '') {
@@ -279,10 +321,8 @@ $(document).ready(function() {
         }
         return cookieValue;
     }
-
     const csrftoken = getCookie('csrftoken');
 
-    // Настройка AJAX
     $.ajaxSetup({
         beforeSend: function(xhr, settings) {
             if (!/^(GET|HEAD|OPTIONS|TRACE)$/i.test(settings.type) && !this.crossDomain) {
@@ -291,7 +331,6 @@ $(document).ready(function() {
         }
     });
 
-    // Функция показа уведомлений
     function showNotification(message, type) {
         const notification = $('#notification');
         notification.text(message)
@@ -304,7 +343,128 @@ $(document).ready(function() {
         }, 3000);
     }
 
-    // Лайк/дизлайк вопроса
+    {% if user.is_authenticated and centrifugo_token %}
+    const centrifugo = new Centrifuge('ws://{{ centrifugo_url }}/connection/websocket', {
+        token: '{{ centrifugo_token }}'
+    });
+
+    centrifugo.on('connecting', function(ctx) {
+        console.log('Centrifugo: connecting...');
+    });
+
+    centrifugo.on('connected', function(ctx) {
+        console.log('Centrifugo: connected');
+    });
+
+    centrifugo.on('disconnected', function(ctx) {
+        console.log('Centrifugo: disconnected');
+    });
+
+    const subscription = centrifugo.newSubscription('question_{{ question.id }}');
+
+    subscription.on('publication', function(ctx) {
+        const data = ctx.data;
+
+        if (data.type === 'new_answer') {
+            const answer = data.answer;
+            $('#no-answers').remove();
+            const answerHTML = `
+                <div id="answer-${answer.id}" class="answer-item new-answer" data-answer-id="${answer.id}">
+                    <div class="question__likes-and-avatar">
+                        ${answer.author.avatar_url ?
+                            `<img src="${answer.author.avatar_url}" alt="avatar" class="avatar">` :
+                            `<img src="{% static 'images/avatar1.jpg' %}" alt="avatar" class="avatar">`
+                        }
+                        <div class="vote-widget" data-answer-id="${answer.id}">
+                            <button class="vote-btn like" data-value="1" disabled>
+                                <span class="like-icon">👍</span>
+                                <span class="vote-count">${answer.likes_count}</span>
+                            </button>
+                            <div class="vote-rating">
+                                <span id="answer-rating-${answer.id}">0</span>
+                            </div>
+                            <button class="vote-btn dislike" data-value="-1" disabled>
+                                <span class="dislike-icon">👎</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="question__content">
+                        ${answer.is_correct ? '<div class="correct-answer-badge">✓ Правильный ответ</div>' : ''}
+                        <div class="answer-text">${answer.text}</div>
+                        <div class="question__footer">
+                            <span>answered by <a href="#">${answer.author.username}</a></span>
+                            ${'{% if user == question.author %}' && !answer.is_correct ?
+                                `<div class="answer-actions">
+                                    <button class="mark-correct-btn" data-answer-id="${answer.id}" data-question-id="{{ question.id }}">
+                                        <span>✓</span> Отметить как правильный
+                                    </button>
+                                </div>` :
+                                ''
+                            }
+                        </div>
+                    </div>
+                </div>
+            `;
+            $('.answers-list').append(answerHTML);
+            const currentCount = parseInt($('#answers-count').text().replace(' Answers', '')) || 0;
+            $('#answers-count').text((currentCount + 1) + ' Answers');
+            setTimeout(() => {
+                $(`#answer-${answer.id}`)[0].scrollIntoView({ behavior: 'smooth' });
+            }, 100);
+        }
+    });
+
+    subscription.subscribe();
+    centrifugo.connect();
+    {% endif %}
+
+    $('#ajax-answer-form').submit(function(e) {
+        e.preventDefault();
+
+        const form = $(this);
+        const textarea = form.find('textarea');
+        const button = form.find('input[type="submit"]');
+        const text = textarea.val().trim();
+
+        if (!text) {
+            showNotification('Please enter your answer', 'error');
+            return;
+        }
+
+        form.addClass('loading');
+        button.val('Posting...').prop('disabled', true);
+
+        $.ajax({
+            url: form.attr('action'),
+            method: 'POST',
+            data: form.serialize(),
+            success: function(response) {
+                if (response.success) {
+                    textarea.val('');
+                    showNotification('Answer posted successfully!', 'success');
+
+                    if (!response.answer) {
+                        console.log('Answer should be delivered via Centrifugo');
+                    }
+                } else {
+                    showNotification(response.error || 'Error posting answer', 'error');
+                }
+            },
+            error: function(xhr) {
+                try {
+                    const error = JSON.parse(xhr.responseText).error;
+                    showNotification(error, 'error');
+                } catch (e) {
+                    showNotification('Error posting answer', 'error');
+                }
+            },
+            complete: function() {
+                form.removeClass('loading');
+                button.val('Post Your Answer').prop('disabled', false);
+            }
+        });
+    });
+
     $('.vote-widget[data-question-id] .vote-btn').click(function() {
         const button = $(this);
         const widget = button.closest('.vote-widget');
@@ -313,7 +473,7 @@ $(document).ready(function() {
 
         if (button.prop('disabled')) {
             if (!$(this).closest('.question-item').find('.author').text().includes('{{ user.username }}')) {
-                showNotification('Войдите в систему чтобы голосовать', 'error');
+                showNotification('Please login to vote', 'error');
             }
             return;
         }
@@ -325,7 +485,6 @@ $(document).ready(function() {
             data: JSON.stringify({value: value}),
             success: function(response) {
                 if (response.success) {
-                    // Обновляем UI
                     widget.find('.vote-btn').removeClass('active');
                     if (response.user_vote === 1) {
                         widget.find('.vote-btn[data-value="1"]').addClass('active');
@@ -336,7 +495,7 @@ $(document).ready(function() {
                     widget.find('.vote-count').text(response.likes_count);
                     $('#question-rating-' + questionId).text(response.rating);
 
-                    showNotification('Голос учтен', 'success');
+                    showNotification('Vote counted', 'success');
                 }
             },
             error: function(xhr) {
@@ -344,14 +503,13 @@ $(document).ready(function() {
                     const error = JSON.parse(xhr.responseText).error;
                     showNotification(error, 'error');
                 } catch (e) {
-                    showNotification('Произошла ошибка', 'error');
+                    showNotification('Error voting', 'error');
                 }
             }
         });
     });
 
-    // Лайк/дизлайк ответа
-    $('.vote-widget[data-answer-id] .vote-btn').click(function() {
+    $(document).on('click', '.vote-widget[data-answer-id] .vote-btn', function() {
         const button = $(this);
         const widget = button.closest('.vote-widget');
         const answerId = widget.data('answer-id');
@@ -359,7 +517,7 @@ $(document).ready(function() {
 
         if (button.prop('disabled')) {
             if (!$(this).closest('.answer-item').find('.author').text().includes('{{ user.username }}')) {
-                showNotification('Войдите в систему чтобы голосовать', 'error');
+                showNotification('Please login to vote', 'error');
             }
             return;
         }
@@ -371,7 +529,6 @@ $(document).ready(function() {
             data: JSON.stringify({value: value}),
             success: function(response) {
                 if (response.success) {
-                    // Обновляем UI
                     widget.find('.vote-btn').removeClass('active');
                     if (response.user_vote === 1) {
                         widget.find('.vote-btn[data-value="1"]').addClass('active');
@@ -382,7 +539,7 @@ $(document).ready(function() {
                     widget.find('.vote-count').text(response.likes_count);
                     $('#answer-rating-' + answerId).text(response.rating);
 
-                    showNotification('Голос учтен', 'success');
+                    showNotification('Vote counted', 'success');
                 }
             },
             error: function(xhr) {
@@ -390,19 +547,18 @@ $(document).ready(function() {
                     const error = JSON.parse(xhr.responseText).error;
                     showNotification(error, 'error');
                 } catch (e) {
-                    showNotification('Произошла ошибка', 'error');
+                    showNotification('Error voting', 'error');
                 }
             }
         });
     });
 
-    // Отметка правильного ответа
-    $('.mark-correct-btn').click(function() {
+    $(document).on('click', '.mark-correct-btn', function() {
         const button = $(this);
         const answerId = button.data('answer-id');
         const questionId = button.data('question-id');
 
-        if (!confirm('Отметить этот ответ как правильный? Это действие нельзя отменить.')) {
+        if (!confirm('Mark this answer as correct? This action cannot be undone.')) {
             return;
         }
 
@@ -413,22 +569,21 @@ $(document).ready(function() {
             data: JSON.stringify({answer_id: answerId}),
             success: function(response) {
                 if (response.success) {
-                    // Скрываем все кнопки отметки
                     $('.mark-correct-btn').hide();
 
-                    // Показываем бейдж у правильного ответа
                     const answerItem = $('.answer-item[data-answer-id="' + answerId + '"]');
                     answerItem.find('.question__content').prepend(
                         '<div class="correct-answer-badge">✓ Правильный ответ</div>'
                     );
 
-                    // Обновляем все бейджи
                     $('.correct-answer-badge').remove();
                     answerItem.find('.question__content').prepend(
                         '<div class="correct-answer-badge">✓ Правильный ответ</div>'
                     );
 
-                    showNotification('Ответ отмечен как правильный', 'success');
+                    button.closest('.answer-actions').hide();
+
+                    showNotification('Answer marked as correct', 'success');
                 }
             },
             error: function(xhr) {
@@ -436,7 +591,7 @@ $(document).ready(function() {
                     const error = JSON.parse(xhr.responseText).error;
                     showNotification(error, 'error');
                 } catch (e) {
-                    showNotification('Произошла ошибка', 'error');
+                    showNotification('Error marking answer as correct', 'error');
                 }
             }
         });
