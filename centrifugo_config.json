@@ -1,0 +1,24 @@
+{
+  "client": {
+    "token": {
+      "hmac_secret_key": "1234"
+    },
+    "allowed_origins": ["*"]
+  },
+  "admin": {
+    "enabled": true,
+    "password": "admin_password",
+    "secret": "admin_secret"
+  },
+  "http_api": {
+    "key": "api_key"
+  },
+  "http_server": {
+    "port": 8010
+  },
+  "channel": {
+    "without_namespace": {
+      "allow_subscribe_for_client": true
+    }
+  }
+}

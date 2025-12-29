@@ -7,13 +7,14 @@ body {
     width: 80px;
     height: 80px;
     border: 3px solid #ff9a9e;
+    border-radius: 10%;
 }
 
-        .avatar {
-            width: 100px;
-            height: 100px;
-            border: 3px solid #ff9a9e;
-        }
+.avatar {
+    width: 100px;
+    height: 100px;
+    border: 3px solid #ff9a9e;
+}
 
         .all__description {
             font-size: 1.1rem;
@@ -126,7 +127,127 @@ body {
             display: inline-block;
         }
 
-        .tag:hover {
-            transform: translateY(-1px);
-            box-shadow: 0 2px 8px rgba(255, 105, 180, 0.3);
+.tag:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 8px rgba(255, 105, 180, 0.3);
+}
+
+
+
+
+.vote-widget {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    margin-right: 20px;
+}
+
+.vote-btn {
+    background: none;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    padding: 8px 12px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.2s;
+    font-size: 14px;
+}
+
+.vote-btn:hover:not(:disabled) {
+    background-color: #f5f5f5;
+}
+
+.vote-btn.active {
+    background-color: #4a90e2;
+    color: white;
+    border-color: #4a90e2;
+}
+
+.vote-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+        .vote-btn.like.active {
+            background-color: #e74c3c;
+            border-color: #e74c3c;
+        }
+
+        .vote-btn.dislike.active {
+            background-color: #3498db;
+            border-color: #3498db;
+        }
+
+        .vote-count {
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .vote-rating {
+            font-size: 16px;
+            color: #666;
+        }
+
+        /* Стили для отметки правильного ответа */
+        .correct-answer-badge {
+            display: inline-block;
+            background-color: #d4edda;
+            color: #155724;
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 14px;
+            margin-bottom: 10px;
+            border: 1px solid #c3e6cb;
+        }
+
+        .mark-correct-btn {
+            background-color: #f8f9fa;
+            border: 1px solid #28a745;
+            color: #28a745;
+            border-radius: 4px;
+            padding: 5px 10px;
+            font-size: 13px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            transition: all 0.2s;
+        }
+
+        .mark-correct-btn:hover {
+            background-color: #28a745;
+            color: white;
+        }
+
+        .answer-actions {
+            margin-top: 10px;
+        }
+
+        /* Уведомления */
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 20px;
+            border-radius: 4px;
+            color: white;
+            z-index: 1000;
+            max-width: 300px;
+            display: none;
+        }
+
+        .notification.success {
+            background-color: #28a745;
+        }
+
+        .notification.error {
+            background-color: #dc3545;
+        }
+
+        .notification.info {
+            background-color: #17a2b8;
         }

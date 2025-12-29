@@ -1,0 +1,68 @@
+{% extends "public/base.html" %}
+{% load static %}
+
+{% block title %}Registration - AskPupkin{% endblock %}
+
+{% block content %}
+    <div class="container" style="max-width: 500px; margin: 50px auto;">
+        <h1 class="text-center mb-4">Create New Account</h1>
+
+        {% if not user.is_authenticated %}
+            <div class="card">
+                <div class="card-body">
+                    <form method="post">
+                        {% csrf_token %}
+
+                        {% if next %}
+                            <input type="hidden" name="next" value="{{ next }}">
+                        {% endif %}
+
+                        {% if form.errors %}
+                            <div class="alert alert-danger">
+                                Please correct the errors below.
+                            </div>
+                        {% endif %}
+
+                        {% for field in form %}
+                            <div class="mb-3">
+                                <label for="{{ field.id_for_label }}" class="form-label">
+                                    {{ field.label }}
+                                </label>
+                                {{ field }}
+
+                                {% if field.errors %}
+                                    <div class="text-danger small">
+                                        {{ field.errors }}
+                                    </div>
+                                {% endif %}
+
+                                {% if field.help_text %}
+                                    <div class="form-text">
+                                        {{ field.help_text }}
+                                    </div>
+                                {% endif %}
+                            </div>
+                        {% endfor %}
+
+                        <button type="submit" class="btn btn-primary w-100">
+                            Register
+                        </button>
+                    </form>
+
+                    <div class="text-center mt-3">
+                        <p>Already have an account?
+                            <a href="{% url 'accounts:login' %}{% if next %}?next={{ next }}{% endif %}">
+                                Log in
+                            </a>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        {% else %}
+            <div class="alert alert-info text-center">
+                You are already logged in as {{ user.username }}.
+                <a href="{% url 'index' %}" class="alert-link">Go to homepage</a>
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}

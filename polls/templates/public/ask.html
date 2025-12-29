@@ -1,0 +1,132 @@
+{% extends "public/base.html" %}
+{% load static %}
+
+{% block title %}Ask Question - {{ block.super }}{% endblock %}
+
+{% block extra_css %}
+    <link rel="stylesheet" href="{% static 'ask.css' %}">
+{% endblock %}
+
+{% block content %}
+    <section class="question-form">
+        <div class="form-header">
+            <h1>Create new question</h1>
+        </div>
+
+        {% if not user.is_authenticated %}
+            <div class="alert alert-info">
+                <p>Чтобы задать вопрос, необходимо войти в систему.</p>
+                <a href="{% url 'accounts:login' %}?next={{ request.get_full_path|urlencode }}"
+                   class="btn btn-primary">
+                    Войти
+                </a>
+                <a href="{% url 'accounts:signup' %}?next={{ request.get_full_path|urlencode }}"
+                   class="btn btn-secondary">
+                    Зарегистрироваться
+                </a>
+            </div>
+        {% else %}
+            <form method="post" novalidate>
+                {% csrf_token %}
+
+                {% if form.non_field_errors %}
+                    <div class="alert alert-danger">
+                        {% for error in form.non_field_errors %}
+                            <p>{{ error }}</p>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+
+                <div class="form-group">
+                    <label for="{{ form.title.id_for_label }}" class="form-label">
+                        {{ form.title.label }}
+                        {% if form.title.field.required %}
+                            <span class="text-danger">*</span>
+                        {% endif %}
+                    </label>
+                    {{ form.title }}
+                    {% if form.title.help_text %}
+                        <small class="form-text text-muted">{{ form.title.help_text }}</small>
+                    {% endif %}
+                    {% if form.title.errors %}
+                        <div class="invalid-feedback d-block">
+                            {% for error in form.title.errors %}
+                                <p>{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="form-group">
+                    <label for="{{ form.description.id_for_label }}" class="form-label">
+                        {{ form.description.label }}
+                        {% if form.description.field.required %}
+                            <span class="text-danger">*</span>
+                        {% endif %}
+                    </label>
+                    {{ form.description }}
+                    {% if form.description.help_text %}
+                        <small class="form-text text-muted">{{ form.description.help_text }}</small>
+                    {% endif %}
+                    {% if form.description.errors %}
+                        <div class="invalid-feedback d-block">
+                            {% for error in form.description.errors %}
+                                <p>{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="form-group">
+                    <label for="{{ form.tags_input.id_for_label }}" class="form-label">
+                        Теги
+                        {% if form.tags_input.field.required %}
+                            <span class="text-danger">*</span>
+                        {% endif %}
+                    </label>
+                    {{ form.tags_input }}
+                    {% if form.tags_input.help_text %}
+                        <small class="form-text text-muted">{{ form.tags_input.help_text }}</small>
+                    {% endif %}
+                    {% if form.tags_input.errors %}
+                        <div class="invalid-feedback d-block">
+                            {% for error in form.tags_input.errors %}
+                                <p>{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-lg">Ask Question</button>
+            </form>
+        {% endif %}
+    </section>
+{% endblock %}
+
+{% block extra_js %}
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const inputs = document.querySelectorAll('#id_title, #id_description, #id_tags_input');
+
+            inputs.forEach(input => {
+                input.classList.add('form-control');
+
+                if (!input.getAttribute('placeholder')) {
+                    if (input.id === 'id_title') {
+                        input.setAttribute('placeholder', 'Enter your question title');
+                    } else if (input.id === 'id_description') {
+                        input.setAttribute('placeholder', 'Describe your question in detail');
+                    } else if (input.id === 'id_tags_input') {
+                        input.setAttribute('placeholder', 'python, django, web-development');
+                    }
+                }
+            });
+
+            const textarea = document.getElementById('id_description');
+            if (textarea) {
+                textarea.classList.add('resizable-textarea');
+                textarea.setAttribute('rows', '10');
+            }
+        });
+    </script>
+{% endblock %}

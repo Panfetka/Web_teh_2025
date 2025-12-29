@@ -1,0 +1,163 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}AskPupkin{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'index.css' %}">
+    {% block extra_css %}{% endblock %}
+    <script src="https://unpkg.com/centrifuge@5/dist/centrifuge.js"></script>
+</head>
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script>
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
+const csrftoken = getCookie('csrftoken');
+
+$.ajaxSetup({
+    beforeSend: function(xhr, settings) {
+        if (!this.crossDomain) {
+            xhr.setRequestHeader("X-CSRFToken", csrftoken);
+        }
+    }
+});
+
+let searchDebounceTimer;
+</script>
+
+<body>
+    <header>
+        <span class="logo"><a href="{% url 'index' %}">AskPupkin</a></span>
+        <div class="search-container" style="position: relative; flex: 1; max-width: 400px;">
+            <input type="text"
+                   id="global-search-input"
+                   class="search"
+                   placeholder="Search questions..."
+                   autocomplete="off">
+            <div id="search-suggestions"
+                 style="position: absolute; top: 100%; left: 0; right: 0; background: white; border: 1px solid #ddd; border-radius: 4px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); z-index: 1000; display: none; max-height: 400px; overflow-y: auto;">
+            </div>
+        </div>
+
+        <button class="ask-button" onclick="location.href='{% url 'ask' %}'">Ask</button>
+
+        <div class="profile-wrapper">
+            {% if current_user_profile and current_user_profile.avatar %}
+                <img src="{{ user.profile.avatar.url }}" alt="Profile" class="profile-avatar">
+            {% else %}
+                <img src="{% static 'images/avatar1.jpg' %}" alt="Profile" class="profile-avatar">
+            {% endif %}
+
+            <div>
+                <div class="profile-name">
+                    {% if user.is_authenticated %}
+                        {{ user.username }}
+                    {% else %}
+                        Guest
+                    {% endif %}
+                </div>
+                <div class="button-wrapper">
+                    {% if user.is_authenticated %}
+                        <a href="{% url 'accounts:settings' %}">settings</a>
+                        <a href="{% url 'accounts:logout' %}">log out</a>
+                    {% else %}
+                        <a href="{% url 'accounts:login' %}">log in</a>
+                        <a href="{% url 'accounts:signup' %}">sign up</a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="root">
+        <main class="root__main">
+            {% block content %}
+            {% endblock %}
+        </main>
+
+        <aside>
+            {% include "public/sidebar.html" %}
+        </aside>
+    </div>
+
+    <script>
+        $(document).ready(function() {
+            $('#global-search-input').on('input', function() {
+                const query = $(this).val().trim();
+                const suggestions = $('#search-suggestions');
+
+                clearTimeout(searchDebounceTimer);
+
+                if (query.length < 2) {
+                    suggestions.hide();
+                    return;
+                }
+
+                searchDebounceTimer = setTimeout(function() {
+                    $.ajax({
+                        url: '{% url "search_suggestions" %}',
+                        method: 'GET',
+                        data: { q: query },
+                        success: function(data) {
+                            if (data.results && data.results.length > 0) {
+                                let html = '';
+                                data.results.forEach(function(item) {
+                                    html += `
+                                        <a href="${item.url}" class="search-suggestion-item" style="display: block; padding: 10px; text-decoration: none; color: #333; border-bottom: 1px solid #eee;">
+                                            <div style="font-weight: bold; margin-bottom: 5px;">${item.title}</div>
+                                            <div style="font-size: 12px; color: #666; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${item.content}</div>
+                                        </a>
+                                    `;
+                                });
+                                suggestions.html(html).show();
+                            } else {
+                                suggestions.html('<div style="padding: 10px; color: #666; text-align: center;">No results found</div>').show();
+                            }
+                        },
+                        error: function() {
+                            suggestions.hide();
+                        }
+                    });
+                }, 300);
+            });
+
+            $(document).on('click', function(e) {
+                if (!$(e.target).closest('.search-container').length) {
+                    $('#search-suggestions').hide();
+                }
+            });
+
+            $(document).on('click', '.search-suggestion-item', function(e) {
+                e.preventDefault();
+                window.location.href = $(this).attr('href');
+                $('#search-suggestions').hide();
+                $('#global-search-input').val('');
+            });
+
+            $(document).on('keydown', function(e) {
+                if (e.key === 'Escape') {
+                    $('#search-suggestions').hide();
+                }
+            });
+        });
+    </script>
+
+    <script src="{% static 'likes.js' %}"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

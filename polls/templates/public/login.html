@@ -1,0 +1,28 @@
+{% extends "public/base_auth.html" %}
+{% load static %}
+
+{% block title %}AskPupkin - Login{% endblock %}
+
+{% block extra_css %}
+    <link rel="stylesheet" href="{% static 'login.css' %}">
+{% endblock %}
+
+{% block auth_content %}
+    <div class="auth-card">
+        <h1>Welcome back to AskPupkin</h1>
+        <form method="post" action="{% url 'accounts:login' %}">
+            {% csrf_token %}
+            {% if next %}
+                <input type="hidden" name="next" value="{{ next }}">
+            {% endif %}
+            <input type="text" name="username" placeholder="Username" required>
+            <input type="password" name="password" placeholder="Password" required>
+             {{ form.as_p }}
+            <button type="submit">Log In</button>
+        </form>
+        <div class="auth-links">
+            <a href="{% url 'accounts:signup' %}{% if next %}?next={{ next }}{% endif %}">Create new account</a>
+            <a href="{% url 'index' %}">Back to home</a>
+        </div>
+    </div>
+{% endblock %}
